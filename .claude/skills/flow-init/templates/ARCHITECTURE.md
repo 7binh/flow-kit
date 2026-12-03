@@ -5,7 +5,7 @@
 One sentence: what this app does and for whom.
 
 ## Locked
-<!-- Editing a path listed here makes Claude ask first. One backticked glob per bullet. -->
+<!-- Editing a path listed here needs the user's agreement. Start each bullet with the backticked globs, from the project root, then say why. -->
 - `path/to/schema` why it is locked
 
 ## Stack
@@ -29,4 +29,4 @@ One sentence: what this app does and for whom.
 - UI → API → logic → data access. Never skip a layer.
 
 ## Decisions
-<!-- Newest first, one line each: date, choice, reason. -->
+<!-- Newest first, one line each: date, choice, reason. Only what git, a document or the user says; never guess a date or a reason. If the project already has a decision log, link it here instead of copying it. -->

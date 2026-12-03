@@ -25,14 +25,19 @@ Run once per project, and again to add an agent or update the kit. Running it ag
    ```
    node <this skill's folder>/flow.mjs init --agents claude,codex
    ```
-   It prints what it set up and a scan of folders, manifests, scripts and dependencies. Work from that instead of exploring. Pass on every line that asks the user to do something.
-3. If `docs/ai/ARCHITECTURE.md` was kept and is already filled in, stop here.
+   It prints what it set up, the agent setup that was already there, and a scan of folders, manifests, scripts and dependencies. Work from that instead of exploring. Pass on every line that asks the user to do something.
+3. **Existing agent setup.** If it lists any, read those instruction files and hook scripts, and compare them with the flow rules (in `AGENTS.md` or `.claude/rules/flow-core.md`). Two sets of rules that disagree make agents act differently each time, so settle it now:
+   - Contradictions: show each in one line with your recommendation and ask which rule wins. A common one is "every feature needs a spec first" against "small, clear task: just build it"; recommend keeping the spec for large features only. Then edit the losing text.
+   - Memory loaded twice, by another session hook or a `CLAUDE.md` import: propose keeping one, and remove the other only after a yes.
+   - Do not copy into ARCHITECTURE what those files already say well. Point to them.
+
+   If `docs/ai/ARCHITECTURE.md` was kept and is already filled in, go to step 9.
 4. Open only what the scan cannot tell you: usually one example each of a page, an endpoint, business logic and data access. Aim for 10 files or fewer.
 5. If the project is empty, propose the smallest stack that fits the user's description and wait for a yes before recording it.
 6. Show the user the Locked list and the Rules you found. Good Locked candidates: database schema, auth, dependency manifests, shared config. Let them correct it.
-7. Fill in `docs/ai/ARCHITECTURE.md` and delete its `flow:unfilled` line. Describe what the code does today, not what it should do. Where the code contradicts itself, ask which way is right.
-8. Fill in `docs/ai/STATE.md`.
-9. If OpenCode was set up, run `node .flow/flow.mjs sync` so it knows the Locked list.
+7. Fill in `docs/ai/ARCHITECTURE.md` and delete its `flow:unfilled` line. Describe what the code does today, not what it should do. Where the code contradicts itself, ask which way is right. Under Decisions write only what git, a document or the user tells you, never a guessed date or reason; if there is a decision log, link it instead.
+8. Fill in `docs/ai/STATE.md`. If it was kept, leave its content and add only a missing Now, Where, Next or Waiting.
+9. Run `node .flow/flow.mjs sync`. It lists what each Locked path covers. Compare that with what you meant to lock, and fix every path that is missing or matches nothing.
 10. Tell the user to open a new session so the hooks load.
 
 ## Output

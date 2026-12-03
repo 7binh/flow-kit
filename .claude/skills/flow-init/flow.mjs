@@ -6,7 +6,7 @@
  *   node flow.mjs session [agent]   session-start hook: print architecture + state + git position
  *   node flow.mjs guard <agent>     pre-tool hook: stop an architecture change nobody asked for
  *   node flow.mjs unlock <agent>    prompt hook (Codex, Antigravity): the user typed flow-arch, so allow changes
- *   node flow.mjs sync              OpenCode: refresh its rules after the Locked list changed
+ *   node flow.mjs sync              after editing the Locked list: show what it covers, refresh OpenCode's rules
  *
  * init copies this file to <project>/.flow/, and every hook runs that copy.
  */
@@ -30,7 +30,7 @@ const UNFILLED = 'flow:unfilled';
 
 const read = (rel) => {
   const p = join(ROOT, rel);
-  return existsSync(p) ? readFileSync(p, 'utf8').replace(/^﻿/, '').replace(/\r\n/g, '\n') : null;
+  return existsSync(p) ? readFileSync(p, 'utf8').replace(/^\uFEFF/, '').replace(/\r\n/g, '\n') : null;
 };
 
 const git = (...args) => {
@@ -104,10 +104,15 @@ function session(agent) {
 }
 
 // ── guard ───────────────────────────────────────────────────────
-/** Backticked globs in the bullets under "## Locked". */
+/**
+ * Globs under "## Locked": the backticked paths that open a bullet, one or several
+ * (`a`, `b` and `c` why). Backticks later in the sentence are description, not paths.
+ */
 function lockedGlobs(arch) {
   const section = arch.replace(/<!--[\s\S]*?-->/g, '').match(/^## Locked\b.*\n([\s\S]*?)(?=^## |(?![\s\S]))/m);
-  return section ? [...section[1].matchAll(/^\s*[-*]\s+`([^`]+)`/gm)].map((m) => m[1]) : [];
+  if (!section) return [];
+  const openings = section[1].matchAll(/^\s*[-*]\s+(`[^`\n]+`(?:(?:\s*[,;+&/]\s*(?:and\s+|và\s+)?|\s+(?:and|và)\s+|[ \t]+)`[^`\n]+`)*)/gm);
+  return [...openings].flatMap(([, run]) => [...run.matchAll(/`([^`]+)`/g)].map((m) => m[1]));
 }
 
 function globToRegExp(glob) {
@@ -360,9 +365,59 @@ function walk(dir = ROOT, acc = []) {
   return acc;
 }
 
-function scan() {
+function projectFiles() {
   const tracked = lines(git('ls-files', '--cached', '--others', '--exclude-standard'));
-  const files = (tracked.length ? tracked : walk()).filter((f) => !/^(\.claude|\.agents|\.codex|\.flow|docs\/ai)\//.test(f));
+  return tracked.length ? tracked : walk();
+}
+
+/** Show what the Locked list really covers, so a typo does not look like protection. */
+function sync() {
+  if (existsSync(join(ROOT, '.flow/opencode-rules.json'))) {
+    syncOpencode();
+    console.log('opencode.json: ask rules refreshed');
+  }
+  const arch = read(ARCH) ?? '';
+  const globs = lockedGlobs(arch);
+  const files = projectFiles();
+  console.log(`LOCKED (${globs.length}):${globs.length ? '' : ' nothing'}`);
+  for (const glob of globs) {
+    const n = files.filter((f) => globToRegExp(glob).test(f)).length;
+    console.log(`  ${glob}  ${n ? `${n} file(s)` : 'MATCHES NOTHING: write the path from the project root, or use **/ in front'}`);
+  }
+}
+
+/** What already steers agents here. Found before init writes anything, so it lists only other people's setup. */
+function existingSetup() {
+  const found = [];
+  const agentsMd = (read('AGENTS.md') ?? '').replace(/<!-- flow-kit:start -->[\s\S]*?<!-- flow-kit:end -->/, '').trim();
+  if (agentsMd) found.push(`AGENTS.md (${agentsMd.length} chars)`);
+  for (const f of ['CLAUDE.md', '.claude/CLAUDE.md', 'GEMINI.md']) {
+    const text = read(f);
+    if (text) found.push(`${f} (${text.length} chars)`);
+  }
+  for (const dir of ['.claude/rules', '.agents/rules', '.cursor/rules', 'docs/ai']) {
+    if (!existsSync(join(ROOT, dir))) continue;
+    const names = readdirSync(join(ROOT, dir)).filter((n) => /\.mdc?$/.test(n) && n !== 'flow-core.md');
+    found.push(...names.map((n) => `${dir}/${n}`).filter((f) => !(f === ARCH || (f === STATE && (read(ARCH) ?? '')))));
+  }
+  for (const f of ['.claude/settings.json', '.codex/hooks.json']) {
+    let hooks = [];
+    try {
+      hooks = (readJson(f).hooks?.SessionStart ?? []).flatMap((g) => g.hooks ?? []);
+    } catch { /* that agent's own setup step reports the broken file */ }
+    for (const h of hooks) {
+      const command = [h.command, ...(h.args ?? [])].join(' ');
+      if (!/flow\.mjs/.test(command)) found.push(`${f}: session hook "${command}" (may load the same memory twice)`);
+    }
+  }
+  if (/^@(?:\.\/)?docs\/ai\/(?:STATE|ARCHITECTURE)\.md/m.test(read('CLAUDE.md') ?? '')) {
+    found.push('CLAUDE.md imports docs/ai files that the Claude Code session hook also loads');
+  }
+  return found;
+}
+
+function scan() {
+  const files = projectFiles().filter((f) => !/^(\.claude|\.agents|\.codex|\.flow|docs\/ai)\//.test(f));
   const dirs = new Map();
   for (const f of files) {
     const parts = f.split('/').slice(0, -1);
@@ -396,6 +451,7 @@ function init() {
   }
   if (basename(HERE) === '.flow') throw new Error('run init from the flow-init skill folder, not from .flow/');
 
+  const existing = existingSetup();
   write(RUNTIME, readFileSync(fileURLToPath(import.meta.url), 'utf8'));
   for (const rel of [ARCH, STATE]) {
     const exists = existsSync(join(ROOT, rel));
@@ -419,11 +475,12 @@ function init() {
       console.log(`${agent}: NOT SET UP. ${e.message}`);
     }
   }
+  console.log(`\nEXISTING AGENT SETUP:\n${existing.map((f) => `  ${f}`).join('\n') || '  none'}`);
   scan();
   if (failed) process.exitCode = 1;
 }
 
-const commands = { init, session, guard, unlock, sync: syncOpencode };
+const commands = { init, session, guard, unlock, sync };
 const run = commands[process.argv[2]];
 if (!run) {
   console.error(`usage: node flow.mjs ${Object.keys(commands).join('|')}`);

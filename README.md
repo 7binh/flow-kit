@@ -80,13 +80,19 @@ List what must not change without you under `## Locked` in `ARCHITECTURE.md`:
 ```markdown
 ## Locked
 - `prisma/schema.prisma` data model
-- `src/auth/**` login and permissions
+- `src/auth/**`, `src/middleware.ts` login and permissions
 - `package.json` dependencies
 ```
 
-`ARCHITECTURE.md`, `.flow/` and commands that add a package (npm, pnpm, yarn, bun, pip, uv, poetry, cargo, composer, go, dotnet, flutter) are always covered. With OpenCode, run `node .flow/flow.mjs sync` after changing the list.
+Paths start at the project root. A bullet can open with several of them; backticks later in the sentence are ignored.
+
+`ARCHITECTURE.md`, `.flow/` and commands that add a package (npm, pnpm, yarn, bun, pip, uv, poetry, cargo, composer, go, dotnet, flutter) are always covered. After changing the list, run `node .flow/flow.mjs sync`: it shows how many files each path covers, warns about paths that match nothing, and refreshes OpenCode's rules.
 
 **Limits.** This is a guard against drift, not a security boundary. A shell command that writes to a locked source file is not detected, and code that breaks a layer rule in an unlocked file is caught only by the rules and `flow-review`. In Codex and Antigravity, `flow-arch` unlocks everything until that session ends.
+
+## In a project that already has agent rules
+
+`flow-init` lists the instruction files, session hooks and memory imports it finds, and asks you which rule wins where they disagree with flow-kit. It does not remove your setup on its own.
 
 ## With Superpowers and other skills
 
@@ -98,6 +104,10 @@ They work together: flow-kit owns memory and architecture, other skills own the 
 - Subagents are told to read `ARCHITECTURE.md` first.
 
 The other kits in [agentic-awesome-kits](https://github.com/KhaiTrang1995/agentic-awesome-kits) ask for approval before every file. Installed next to flow-kit, their `approval-gate.md` slows it down.
+
+## Update
+
+Run the `npx skills add` command again, then `flow-init` with the same agents. `docs/ai/` is kept.
 
 ## Uninstall
 

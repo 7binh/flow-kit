@@ -22,7 +22,7 @@ The only route for changing the architecture. It starts from the user's request,
 
 1. **Impact, before any edit.** At most 12 lines: the architecture lines that change (old → new), the files affected (search for the count), what could break or lose data, how to go back, and the steps in order.
 2. Wait for the user's yes. If they change the plan, show only what is different.
-3. Update `docs/ai/ARCHITECTURE.md` first, with one dated line under Decisions giving the reason. If the Locked list changed and the project has `.flow/opencode-rules.json`, run `node .flow/flow.mjs sync`.
+3. Update `docs/ai/ARCHITECTURE.md` first, with one dated line under Decisions giving the reason. If the Locked list changed, run `node .flow/flow.mjs sync` and check that every path covers what you meant.
 4. Change the code in steps that each still run. Write the steps to STATE under Next, so another session can finish the job.
 5. Finish as the flow rules say: prove it, rewrite STATE, report.
 
